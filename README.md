@@ -16,9 +16,11 @@ shared/                    Code/assets reused by more than one project (empty fo
 
 | Project | Status | Description |
 | --- | --- | --- |
-| [practice-tasks-widget](projects/practice-tasks-widget) | Built, not hosted yet | iPad Home Screen web app: daily practice checklist for Dylan and Alice, fed by a Google Sheet |
+| [practice-tasks-widget](projects/practice-tasks-widget) | [Live](https://dylancolinowen.github.io/drums-ipad-apps/projects/practice-tasks-widget/) | iPad Home Screen web app: daily practice checklist for Dylan and Alice, fed by a Google Sheet |
 
 ## Adding a project
 
 1. Create `projects/<kebab-case-name>/` with its own `README.md` (purpose, how to run, status).
 2. Add a row to the table above.
+
+The repo is published with GitHub Pages from `main`, so every project folder with an `index.html` is served at `https://dylancolinowen.github.io/drums-ipad-apps/projects/<name>/`.

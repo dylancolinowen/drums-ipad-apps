@@ -8,7 +8,7 @@ A Home Screen web app for iPad that shows each week's drum practice tasks for Dy
 - Tasks come from a Google Sheet you can edit on your phone, with no code changes or commits
 - Works offline: the last tasks loaded and today's ticks are saved on the iPad
 
-**Status:** built, linked to the Google Sheet and tested locally. Not hosted yet.
+**Status:** live at https://dylancolinowen.github.io/drums-ipad-apps/projects/practice-tasks-widget/
 
 ## Files
 
@@ -38,14 +38,14 @@ Each week, just edit the rows in the Google Sheets app on your phone. The iPad p
 
 Ticks belong to the task text, so editing or adding a row doesn't clear the other ticks, but renaming a task resets that task's tick.
 
-## 2. Host it
+## 2. Hosting
 
-The iPad needs an `https://` address. Any static host works. The simplest is **GitHub Pages**: push this repo to GitHub, then go to **Settings → Pages** and deploy from the `main` branch. The app will be at
-`https://<user>.github.io/<repo>/projects/practice-tasks-widget/`.
+Hosted on GitHub Pages from the `main` branch of this repo. Every push to `main` redeploys within a minute or two:
+https://dylancolinowen.github.io/drums-ipad-apps/projects/practice-tasks-widget/
 
 ## 3. Add it to the iPad
 
-Open the address in **Safari** → Share button → **Add to Home Screen**. It opens full screen with the drum icon, like a normal app.
+Open the address above in **Safari** → Share button → **Add to Home Screen**. It opens full screen with the drum icon, like a normal app.
 
 ## Run locally
 
