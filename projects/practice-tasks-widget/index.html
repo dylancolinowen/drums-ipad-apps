@@ -26,6 +26,10 @@
 
     <section class="summary" id="summary" aria-live="polite"></section>
 
+    <div class="list-head">
+      <span id="list-title">This week's practice</span>
+      <button class="edit" id="edit" type="button" hidden>Edit</button>
+    </div>
     <ul class="list" id="list" role="list"></ul>
 
     <footer class="meta">
@@ -34,6 +38,9 @@
     </footer>
   </main>
 
+  <div class="sheet-backdrop" id="sheet" hidden>
+    <div class="sheet" id="sheet-body" role="dialog" aria-modal="true"></div>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
 

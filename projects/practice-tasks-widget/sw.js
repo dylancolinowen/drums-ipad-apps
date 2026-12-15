@@ -1,6 +1,6 @@
 // Offline support: always try the network first (so updates show up straight away),
 // fall back to the cached copy when offline. The Google Sheet itself is cached by the app.
-const CACHE = "drum-practice-v1";
+const CACHE = "drum-practice-v2";
 const SHELL = [
   "./",
   "index.html",

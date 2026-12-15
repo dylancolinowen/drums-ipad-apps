@@ -13,8 +13,9 @@
   const DONE_CHEERS = ["You smashed it! 🤘", "Drum hero! 🥁🔥", "Rock star! 🌟", "All done – legend! 🏆"];
   const SPARKS = ["✨", "⭐️", "🎵", "💥", "🎶"];
   const DEFAULT_EMOJI = ["🥁", "🎵", "🎸", "🎧", "⭐️", "🎶"];
+  const PICKER_EMOJI = ["🥁", "🎵", "🎶", "🎸", "🎧", "🎤", "🎹", "⭐️", "🔥", "🐢", "🏃", "🔁"];
 
-  const KEYS = { tasks: "pt.tasks.v1", checks: "pt.checks.v1", history: "pt.history.v1", person: "pt.person.v1" };
+  const KEYS = { tasks: "pt.tasks.v1", checks: "pt.checks.v1", history: "pt.history.v1", person: "pt.person.v1", pin: "pt.pin.v1" };
   const load = (key, fallback) => {
     try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
   };
@@ -37,6 +38,10 @@
   let history = load(KEYS.history, {});                    // { person: ["2026-12-15", ...] } days fully done
   let current = load(KEYS.person, null);
   let statusNote = "";
+  let editing = false;     // grown-up edit mode
+  let confirmId = null;    // task showing its red "Remove" button
+  let busy = false;        // an edit is being saved
+  let loadSeq = 0;         // only the newest load or edit may replace the tasks
 
   function rollover() {
     const today = dayKey();
@@ -95,10 +100,12 @@
       // The ID is based on the task text, so ticks survive reordering and edits to other rows.
       let id = `${name.toLowerCase()}|${text.toLowerCase()}`;
       seen[id] = (seen[id] || 0) + 1;
-      if (seen[id] > 1) id += `#${seen[id]}`;
+      const occurrence = seen[id];
+      if (occurrence > 1) id += `#${occurrence}`;
       tasks[name].push({
         id,
         text,
+        occurrence,
         emoji: iEmoji >= 0 ? (r[iEmoji] || "").trim() : "",
         notes: iNotes >= 0 ? (r[iNotes] || "").trim() : "",
       });
@@ -138,16 +145,15 @@
     const btn = $("refresh");
     btn.classList.add("spinning");
     const sheet = csvUrl(cfg.sheetUrl);
+    const seq = ++loadSeq;
     try {
-      if (sheet) {
-        data = toData(parseCSV(await fetchCsv(sheet)), "sheet");
-        statusNote = "";
-      } else {
-        data = toData(parseCSV(await fetchCsv(cfg.fallbackCsv || "tasks.sample.csv")), "sample");
-        statusNote = "Sample tasks – add your Google Sheet link in config.js";
-      }
+      const text = await fetchCsv(sheet || cfg.fallbackCsv || "tasks.sample.csv");
+      if (seq !== loadSeq) return; // a newer load or an edit finished first
+      data = toData(parseCSV(text), sheet ? "sheet" : "sample");
+      statusNote = sheet ? "" : "Sample tasks – add your Google Sheet link in config.js";
       save(KEYS.tasks, data);
     } catch (err) {
+      if (seq !== loadSeq) return;
       console.warn("Could not load tasks:", err);
       if (data) {
         statusNote = navigator.onLine ? `Couldn't update (${err.message}) – showing saved tasks` : "Offline – showing saved tasks";
@@ -208,6 +214,150 @@
       if (finished) { confetti(); toast(pick(DONE_CHEERS)); }
       else toast(pick(CHEERS));
     }
+  }
+
+  // ---------- Editing (via the Apps Script in apps-script/Code.gs) ----------
+  const canEdit = () => Boolean(cfg.editUrl);
+
+  async function callEdit(body, pin = localStorage.getItem(KEYS.pin)) {
+    if (!navigator.onLine) throw new Error("You need the internet to change tasks");
+    // text/plain keeps this a "simple" request, which Apps Script accepts from another site.
+    ++loadSeq; // any load already in flight is now out of date
+    const res = await fetch(cfg.editUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ ...body, pin }),
+    });
+    let out;
+    try { out = await res.json(); } catch { throw new Error("The edit link didn't answer properly – check editUrl"); }
+    if (!out.ok) {
+      const err = new Error(out.error || "Something went wrong");
+      err.badPin = /PIN/.test(out.error || "");
+      throw err;
+    }
+    if (out.rows) {
+      data = toData(out.rows, "sheet");
+      save(KEYS.tasks, data);
+      statusNote = "";
+    }
+    return out;
+  }
+
+  function handleEditError(err) {
+    if (err.badPin && /^Wrong PIN/.test(err.message)) {
+      localStorage.removeItem(KEYS.pin);
+      editing = false;
+      toast("PIN changed – tap Edit to enter it again");
+    } else toast(`😕 ${err.message}`, 3200);
+    render();
+  }
+
+  function toggleEditing() {
+    if (busy) return;
+    if (editing) { editing = false; confirmId = null; closeSheet(); render(); return; }
+    if (localStorage.getItem(KEYS.pin)) { editing = true; render(); return; }
+    openPinSheet();
+  }
+
+  async function removeTask(task) {
+    if (busy) return;
+    busy = true;
+    toast("Removing…", 10000);
+    try {
+      await callEdit({ action: "remove", person: current, task: task.text, occurrence: task.occurrence });
+      confirmId = null;
+      toast("Removed 👋");
+    } catch (err) { handleEditError(err); }
+    finally { busy = false; render(); }
+  }
+
+  // --- Sheets (iOS-style pop-ups) ---
+  function openSheet(...content) {
+    $("sheet-body").replaceChildren(...content);
+    $("sheet").hidden = false;
+    requestAnimationFrame(() => $("sheet").classList.add("open"));
+    const first = $("sheet-body").querySelector("input");
+    if (first) setTimeout(() => first.focus(), 250);
+  }
+  function closeSheet() {
+    $("sheet").classList.remove("open");
+    setTimeout(() => { if (!$("sheet").classList.contains("open")) $("sheet").hidden = true; }, 250);
+  }
+
+  function sheetButtons(okLabel) {
+    const ok = el("button", { class: "btn primary", type: "submit" }, okLabel);
+    return [el("div", { class: "sheet-actions" },
+      el("button", { class: "btn", type: "button", onclick: closeSheet }, "Cancel"), ok), ok];
+  }
+
+  function openPinSheet() {
+    const input = el("input", {
+      class: "field pin", type: "password", inputmode: "numeric", autocomplete: "off",
+      maxlength: "12", placeholder: "PIN", "aria-label": "PIN",
+    });
+    const error = el("div", { class: "sheet-error", role: "alert" });
+    const [actions, ok] = sheetButtons("Unlock");
+    const form = el("form", {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const pin = input.value.trim();
+        if (!pin) return;
+        ok.disabled = true; ok.textContent = "Checking…"; error.textContent = "";
+        try {
+          await callEdit({ action: "ping" }, pin);
+          localStorage.setItem(KEYS.pin, pin);
+          editing = true;
+          closeSheet();
+          render();
+        } catch (err) {
+          error.textContent = err.message;
+          form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+          input.select();
+        } finally { ok.disabled = false; ok.textContent = "Unlock"; }
+      },
+    },
+      el("div", { class: "sheet-icon", "aria-hidden": "true" }, "🔒"),
+      el("h2", {}, "Grown-ups only"),
+      el("p", { class: "sheet-sub" }, "Enter the PIN to add or remove tasks."),
+      input, error, actions);
+    openSheet(form);
+  }
+
+  function openAddSheet() {
+    const name = current;
+    let chosen = "";
+    const task = el("input", { class: "field", type: "text", maxlength: "120", placeholder: "Task, e.g. Paradiddles", "aria-label": "Task", required: "" });
+    const notes = el("input", { class: "field", type: "text", maxlength: "200", placeholder: "Notes (optional), e.g. 5 mins at 90 bpm", "aria-label": "Notes" });
+    const grid = el("div", { class: "emoji-grid", role: "radiogroup", "aria-label": "Emoji" },
+      ...PICKER_EMOJI.map((em) => el("button", {
+        class: "emoji-pick", type: "button", role: "radio", "aria-checked": "false",
+        onclick: (e) => {
+          chosen = chosen === em ? "" : em;
+          grid.querySelectorAll(".emoji-pick").forEach((b) => b.setAttribute("aria-checked", String(b.textContent === chosen)));
+        },
+      }, em)));
+    const error = el("div", { class: "sheet-error", role: "alert" });
+    const [actions, ok] = sheetButtons("Add");
+    const form = el("form", {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (!task.value.trim() || busy) return;
+        busy = true; ok.disabled = true; ok.textContent = "Adding…"; error.textContent = "";
+        try {
+          await callEdit({ action: "add", person: name, task: task.value.trim(), notes: notes.value.trim(), emoji: chosen });
+          closeSheet();
+          toast("Added ✨");
+        } catch (err) {
+          if (err.badPin) { closeSheet(); handleEditError(err); }
+          else error.textContent = err.message;
+        } finally { busy = false; ok.disabled = false; ok.textContent = "Add"; render(); }
+      },
+    },
+      el("h2", {}, `New task for ${name} ${lookFor(name).emoji}`),
+      el("div", { class: "fields" }, task, notes),
+      el("div", { class: "sheet-label" }, "Pick an emoji"),
+      grid, error, actions);
+    openSheet(form);
   }
 
   // ---------- Rendering ----------
@@ -275,6 +425,33 @@
 
     // Task list
     const list = tasksFor(current), done = doneSet(current);
+    const editBtn = $("edit");
+    editBtn.hidden = !canEdit();
+    editBtn.textContent = editing ? "Done" : "Edit";
+    $("list-title").textContent = editing ? `Editing ${current}'s tasks` : "This week's practice";
+    document.body.classList.toggle("editing", editing);
+    if (editing) {
+      $("list").replaceChildren(...list.map((task, i) => {
+        const confirming = confirmId === task.id;
+        return el("li", { class: `item edit-item${confirming ? " confirming" : ""}` },
+          el("div", { class: "row" },
+            el("button", {
+              class: "minus", type: "button", "aria-label": `Remove ${task.text}`,
+              onclick: () => { confirmId = confirming ? null : task.id; render(); },
+            }),
+            el("span", { class: "emoji", "aria-hidden": "true" }, task.emoji || DEFAULT_EMOJI[i % DEFAULT_EMOJI.length]),
+            el("span", { class: "text" },
+              el("div", { class: "title" }, task.text),
+              task.notes ? el("div", { class: "notes" }, task.notes) : null),
+            confirming ? el("button", { class: "remove", type: "button", onclick: () => removeTask(task) }, "Remove") : null,
+          ));
+      }), el("li", { class: "item add-item" },
+        el("button", { class: "row", type: "button", onclick: openAddSheet },
+          el("span", { class: "plus", "aria-hidden": "true" }),
+          el("span", { class: "text" }, el("div", { class: "title" }, "Add a task")))));
+      $("status").textContent = statusNote || (data.fetchedAt ? `Updated ${timeAgo(data.fetchedAt)}` : "");
+      return;
+    }
     $("list").replaceChildren(...(list.length ? list.map((task, i) => {
       const row = el("button", {
         class: "row", type: "button", role: "checkbox",
@@ -305,12 +482,12 @@
 
   // ---------- Fun bits ----------
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, ms = 1600) {
     const t = $("toast");
     t.textContent = msg;
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+    toastTimer = setTimeout(() => t.classList.remove("show"), ms);
   }
 
   function sparkle(target) {
@@ -369,6 +546,9 @@
 
   // ---------- Startup ----------
   $("refresh").addEventListener("click", refresh);
+  $("edit").addEventListener("click", toggleEditing);
+  $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     rollover();
