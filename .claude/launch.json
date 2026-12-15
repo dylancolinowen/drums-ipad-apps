@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "practice-tasks-widget",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5173", "--directory", "projects/practice-tasks-widget"],
+      "port": 5173
+    }
+  ]
+}

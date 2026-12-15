@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Dependencies / build output
+node_modules/
+dist/
+build/
+.next/
+.cache/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Xcode (for any future native app)
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# Logs
+*.log
