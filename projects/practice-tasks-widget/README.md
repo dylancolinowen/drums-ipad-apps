@@ -6,7 +6,7 @@ A Home Screen web app for iPad that shows each week's drum practice tasks for Dy
 - Tap a task to tick it off. Ticks clear automatically at midnight, so each task can be done once a day
 - A progress ring, a "🔥 days in a row" streak, cheers and confetti when everything's done
 - Tasks come from a Google Sheet you can edit on your phone, with no code changes or commits
-- Grown-ups can add and remove tasks from the iPad too (PIN-protected), and the changes go straight into the sheet
+- Grown-ups can add and remove tasks from the iPad too (PIN-protected), and the changes go straight into the sheet. Turned on.
 - Works offline: the last tasks loaded and today's ticks are saved on the iPad
 
 **Status:** live at https://dylancolinowen.github.io/drums-ipad-apps/projects/practice-tasks-widget/

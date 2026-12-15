@@ -8,7 +8,7 @@ window.PRACTICE_CONFIG = {
 
   // Web app URL of the Apps Script in apps-script/Code.gs (ends in /exec). Turns on the Edit button,
   // so a grown-up with the PIN can add and remove tasks from the iPad. Leave empty to turn editing off.
-  editUrl: "",
+  editUrl: "https://script.google.com/macros/s/AKfycbz-NK2HPsn-P-1Y85FL8R6mAHfdGX_SCjXA9mhxtsGDCBAwg2vvaYnsaht_rviehR_oMA/exec",
 
   // Used when sheetUrl is empty, or on the very first launch if the sheet can't be reached.
   fallbackCsv: "tasks.sample.csv",
